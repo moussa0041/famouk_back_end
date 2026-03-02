@@ -1,0 +1,53 @@
+networks:
+  spring-boot-mysql-network:
+    name: spring-boot-mysql-network
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: famouk_db
+    restart: always
+    environment:
+      MYSQL_DATABASE: famouk
+      MYSQL_USER: ${db_user}
+      MYSQL_PASSWORD: ${db_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    ports:
+      - "3307:3306" # On expose le 3307 pour ne pas entrer en conflit avec un MySQL local
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - spring-boot-mysql-network
+    healthcheck:
+      test: [ "CMD","mysqladmin", "ping", "-h", "localhost" ]
+      retries: 5
+      interval: 3s
+      timeout: 30s
+
+  backend:
+    build: .
+    container_name: famouk_backend
+    restart: on-failure
+    depends_on:
+      db :
+        condition: service_healthy
+    ports:
+      - "7070:7070"
+    environment:
+      # On change localhost par le nom du service 'db'
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/famouk?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: ${db_user}
+      SPRING_DATASOURCE_PASSWORD: ${db_password}
+      # Variables admin
+      ADMIN_USERNAME: ${admin_username}
+      ADMIN_EMAIL: ${Admin_email}
+      ADMIN_PASSWORD: ${admin_password}
+      # Autres configs
+      SERVER_PORT: 7070
+    networks:
+      - spring-boot-mysql-network
+    volumes:
+      - ./uploads:/app/uploads # Persistance des images uploadées
+
+volumes:
+  mysql_data:
